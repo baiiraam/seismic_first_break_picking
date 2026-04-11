@@ -1,0 +1,23 @@
+# Python
+__pycache__/
+*.py[cod]
+*.so
+.venv/
+venv/
+ENV/
+dist/
+build/
+*.egg-info/
+data/raw/*.hdf5
+data/raw/*.hdf
+data/raw/*.xz
+data/processed/
+*.npz
+outputs/
+*.png
+*.jpg
+*.log
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db

@@ -1,4 +1,4 @@
-THIS MAY NEED MODIFICATION
+MODIFY THIS
 
 
 # First Break Picking – Seismic Processing Pipeline

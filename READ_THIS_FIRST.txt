@@ -2,3 +2,5 @@ from the pdf file, install the halfmile first, test the logic and code on it,
 then install the others and test on them.
 
 Installed the compressed version
+
+Too big files. Maybe, will add one more, or push to github incrementally.

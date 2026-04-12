@@ -300,6 +300,7 @@ from typing import Any, Dict, Generator, List, Optional, Tuple
 
 import h5py
 import numpy as np
+from tqdm import tqdm
 
 logger = logging.getLogger(__name__)
 
@@ -370,15 +371,62 @@ def load_seismic_data(
     asset_name = Path(file_path).stem
 
     # ── Cache hit ──────────────────────────────────────────────────────────
+    # Check the cache BEFORE requiring the HDF5 to exist.  This allows the
+    # pipeline to run normally even after the source file has been deleted,
+    # as long as a valid NPZ cache was produced during a previous run.
     if use_cache and cache_path.exists():
         logger.info("[%s] Loading from cache: %s", asset_name, cache_path)
         cached = np.load(cache_path, allow_pickle=False)
-        return {k: cached[k] for k in _CACHE_KEYS} | {
+
+        missing = [k for k in _CACHE_KEYS if k not in cached]
+        if missing:
+            logger.warning(
+                "[%s] Cache is incomplete (missing: %s).",
+                asset_name, ", ".join(missing),
+            )
+            if not Path(file_path).exists():
+                # Try .hdf extension before giving up
+                alt = Path(file_path).with_suffix(".hdf")
+                if not alt.exists():
+                    raise FileNotFoundError(
+                        f"[{asset_name}] Cache is incomplete and HDF5 source "
+                        f"is not available: {file_path}"
+                    )
+                file_path = str(alt)
+            logger.warning("[%s] Deleting incomplete cache and reloading from HDF5.", asset_name)
+            cache_path.unlink()
+            return load_seismic_data(file_path, use_cache, cache_dir)
+
+        data_dict = {}
+        with tqdm(
+            _CACHE_KEYS,
+            desc=f"[{asset_name}] Reading cache",
+            unit="array",
+            dynamic_ncols=True,
+        ) as pbar:
+            for k in pbar:
+                pbar.set_postfix_str(k)
+                data_dict[k] = cached[k]
+
+        return data_dict | {
             "samp_rate_ms": float(cached["samp_rate_ms"]),
             "asset_name":   asset_name,
         }
 
-    # ── HDF5 load ──────────────────────────────────────────────────────────
+    # ── No cache — must load from HDF5 ────────────────────────────────────
+    # Resolve .hdf extension fallback before checking existence.
+    hdf5_path = Path(file_path)
+    if not hdf5_path.exists():
+        alt = hdf5_path.with_suffix(".hdf")
+        if alt.exists():
+            hdf5_path = alt
+            file_path = str(alt)
+        else:
+            raise FileNotFoundError(
+                f"[{asset_name}] HDF5 source not found and no cache exists: {file_path}\n"
+                f"Run the pipeline once with the HDF5 present to build the cache."
+            )
+
     logger.info("[%s] Loading from HDF5: %s", asset_name, file_path)
     with h5py.File(file_path, "r") as f:
         grp = f["/TRACE_DATA/DEFAULT"]
@@ -419,42 +467,85 @@ def load_seismic_data(
             ht_scale = 1.0 / abs(ht_scale)
 
         # ── Core arrays ────────────────────────────────────────────────────
-        traces = _load("data_array").astype(np.float32)
-        n_traces, n_samples = traces.shape if traces.ndim == 2 else (1, traces.shape[0])
-        if traces.ndim == 1:
-            traces = traces.reshape(1, -1)
+        # 10 logical loading steps tracked by tqdm (named for user clarity)
+        _hdf5_steps = [
+            "traces", "first_breaks", "shot_ids", "shot_pegs",
+            "receiver_x", "receiver_y", "receiver_ht",
+            "source_x", "source_y", "source_ht",
+        ]
+        with tqdm(
+            _hdf5_steps,
+            desc=f"[{asset_name}] Reading HDF5",
+            unit="array",
+            dynamic_ncols=True,
+        ) as pbar:
+            pbar.set_postfix_str("traces")
+            traces = _load("data_array").astype(np.float32)
+            n_traces, n_samples = traces.shape if traces.ndim == 2 else (1, traces.shape[0])
+            if traces.ndim == 1:
+                traces = traces.reshape(1, -1)
+            pbar.update(1)
 
-        # ── SAMP_NUM validation ────────────────────────────────────────────
-        samp_num = int(_scalar("SAMP_NUM", float(n_samples)))
-        if samp_num != n_samples:
-            logger.warning(
-                "[%s] SAMP_NUM=%d differs from actual trace length=%d; "
-                "using actual length.", asset_name, samp_num, n_samples,
+            # ── SAMP_NUM validation ────────────────────────────────────────
+            samp_num = int(_scalar("SAMP_NUM", float(n_samples)))
+            if samp_num != n_samples:
+                logger.warning(
+                    "[%s] SAMP_NUM=%d differs from actual trace length=%d; "
+                    "using actual length.", asset_name, samp_num, n_samples,
+                )
+
+            pbar.set_postfix_str("first_breaks")
+            first_breaks = _load("SPARE1").astype(np.float32)
+            first_breaks[first_breaks < 0] = 0.0   # treat -1 as unlabelled
+            pbar.update(1)
+
+            pbar.set_postfix_str("shot_ids")
+            shot_ids = _load("SHOTID").astype(np.int32)
+            pbar.update(1)
+
+            pbar.set_postfix_str("shot_pegs")
+            shot_pegs = (
+                _load("SHOT_PEG").astype(np.int32)
+                if "SHOT_PEG" in grp
+                else shot_ids.copy()   # fallback: mirror SHOTID
             )
+            pbar.update(1)
 
-        # ── First breaks ───────────────────────────────────────────────────
-        first_breaks = _load("SPARE1").astype(np.float32)
-        first_breaks[first_breaks < 0] = 0.0   # treat -1 as unlabelled
+            pbar.set_postfix_str("receiver_x")
+            receiver_x = _load("REC_X").astype(np.float64) * coord_scale
+            pbar.update(1)
 
-        # ── Shot identifiers (SHOTID + SHOT_PEG fallback) ──────────────────
-        shot_ids  = _load("SHOTID").astype(np.int32)
-        shot_pegs = (
-            _load("SHOT_PEG").astype(np.int32)
-            if "SHOT_PEG" in grp
-            else shot_ids.copy()   # fallback: mirror SHOTID
-        )
+            pbar.set_postfix_str("receiver_y")
+            receiver_y = _load("REC_Y").astype(np.float64) * coord_scale
+            pbar.update(1)
+
+            pbar.set_postfix_str("receiver_ht")
+            receiver_ht = _load_optional("REC_HT", 0.0, n_traces) * ht_scale
+            pbar.update(1)
+
+            pbar.set_postfix_str("source_x")
+            source_x = _load("SOURCE_X").astype(np.float64) * coord_scale
+            pbar.update(1)
+
+            pbar.set_postfix_str("source_y")
+            source_y = _load("SOURCE_Y").astype(np.float64) * coord_scale
+            pbar.update(1)
+
+            pbar.set_postfix_str("source_ht")
+            source_ht = _load_optional("SOURCE_HT", 0.0, n_traces) * ht_scale
+            pbar.update(1)
 
         data: Dict[str, Any] = {
             "traces":       traces,
             "first_breaks": first_breaks,
             "shot_ids":     shot_ids,
             "shot_pegs":    shot_pegs,
-            "receiver_x":   _load("REC_X").astype(np.float64) * coord_scale,
-            "receiver_y":   _load("REC_Y").astype(np.float64) * coord_scale,
-            "receiver_ht":  _load_optional("REC_HT",    0.0, n_traces) * ht_scale,
-            "source_x":     _load("SOURCE_X").astype(np.float64) * coord_scale,
-            "source_y":     _load("SOURCE_Y").astype(np.float64) * coord_scale,
-            "source_ht":    _load_optional("SOURCE_HT", 0.0, n_traces) * ht_scale,
+            "receiver_x":   receiver_x,
+            "receiver_y":   receiver_y,
+            "receiver_ht":  receiver_ht,
+            "source_x":     source_x,
+            "source_y":     source_y,
+            "source_ht":    source_ht,
         }
 
     data["samp_rate_ms"] = samp_rate_ms

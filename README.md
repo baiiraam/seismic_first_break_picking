@@ -1,4 +1,3 @@
-```markdown
 # LOOK AT THIS Seismic Data – First Break Picking
 
 Adaptive first‑break picking for four 3‑D seismic datasets (Brunswick, Halfmile, Lalor, Sudbury) (All of them could not be stored and processed, instead, only two: Halfmile and Sudbury). The pipeline loads HDF5 files, applies SEG‑Y coordinate scaling, auto‑tunes picker parameters from multiple shots, and evaluates results against manual labels.

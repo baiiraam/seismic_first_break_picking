@@ -2,3 +2,9 @@ from the pdf file, install the halfmile first, test the logic and code on it,
 then install the others and test on them.
 
 Installed the compressed version
+
+Too big files. Maybe, will add one more, or push to github incrementally.
+
+I have three files: Lalor, Sudbury, and Halfmile. After running the pipeline, 
+I will delete the files, because the cache will be there. After that, I will
+download the latest, run it, store the cache, and done.

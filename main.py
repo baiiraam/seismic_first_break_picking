@@ -536,13 +536,6 @@ def process_asset(
     Returns a summary dict suitable for cross-dataset comparison,
     or None if the asset file is missing.
     """
-    if not hdf5_path.exists():
-        alt = hdf5_path.with_suffix(".hdf")
-        if alt.exists():
-            hdf5_path = alt
-        else:
-            logger.warning("[%s] File not found: %s – skipping.", asset_name, hdf5_path)
-            return None
 
     logger.info("")
     logger.info("=" * 70)
@@ -551,13 +544,20 @@ def process_asset(
 
     dirs = _asset_dirs(out_base, asset_name)
 
-    # ── 1. Load ────────────────────────────────────────────────────────────
+    # ── 1. Load ────────────────────────────────────────────────────────────────────
+    # load_seismic_data is cache-first: it will succeed from the NPZ cache
+    # even when the HDF5 source file no longer exists.  We only skip the
+    # asset if neither cache nor HDF5 is available.
     logger.info("[%s] 1. Loading data…", asset_name)
-    data = load_seismic_data(
-        str(hdf5_path),
-        use_cache=use_cache,
-        cache_dir=str(cache_dir / asset_name),
-    )
+    try:
+        data = load_seismic_data(
+            str(hdf5_path),
+            use_cache=use_cache,
+            cache_dir=str(cache_dir / asset_name),
+        )
+    except FileNotFoundError as exc:
+        logger.warning("%s – skipping.", exc)
+        return None
     logger.info("[%s]    %d traces  |  %d samples  |  Δt=%.1f ms",
                 asset_name,
                 data["traces"].shape[0], data["traces"].shape[1],

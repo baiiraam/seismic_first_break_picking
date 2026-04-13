@@ -1,7 +1,7 @@
 """
 main.py – First Break Picking Pipeline (multi-dataset)
 
-Processes all four seismic assets:
+Processes all four seismic assets (hopefully):
   Brunswick, Halfmile, Lalor, Sudbury
 
 For each asset the pipeline:

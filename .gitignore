@@ -8,14 +8,10 @@ ENV/
 dist/
 build/
 *.egg-info/
-data/raw/*.hdf5
-data/raw/*.hdf
-data/raw/*.xz
-data/processed/
+data/raw/*
+data/processed/*
+src/features/
 *.npz
-outputs/
-*.png
-*.jpg
 *.log
 .vscode/
 .idea/

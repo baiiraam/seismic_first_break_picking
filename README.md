@@ -260,13 +260,6 @@ outputs/
 | `02_feature_analysis_improved.ipynb` | Offset regime analysis, filter comparisons, picker parameter sensitivity |
 | `03_results_visualization_fixed.ipynb` | Full results visualisation, cross-dataset comparison, residual analysis |
 
-Launch with:
-
-```bash
-jupyter lab notebooks/
-```
-
----
 
 ## Known Limitations
 

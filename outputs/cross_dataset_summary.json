@@ -1,0 +1,18 @@
+[
+  {
+    "asset": "halfmile",
+    "n_shots_evaluated": 1,
+    "total_valid_traces": 1539,
+    "mean_mae_ms": 98.39116309291748,
+    "mean_median_ae_ms": 18.0,
+    "mean_within_50ms_pct": 72.51461988304094
+  },
+  {
+    "asset": "sudbury",
+    "n_shots_evaluated": 1,
+    "total_valid_traces": 300,
+    "mean_mae_ms": 195.05,
+    "mean_median_ae_ms": 193.0,
+    "mean_within_50ms_pct": 28.333333333333332
+  }
+]

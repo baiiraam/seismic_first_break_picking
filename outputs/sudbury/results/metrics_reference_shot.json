@@ -1,0 +1,10 @@
+{
+  "mae": 195.05,
+  "median_absolute_error": 193.0,
+  "std_error": 175.9392148505336,
+  "mean_error": 182.90333333333334,
+  "within_25ms": 23.0,
+  "within_50ms": 28.333333333333332,
+  "within_100ms": 34.66666666666667,
+  "n_valid": 300
+}

@@ -1,0 +1,12 @@
+Metric,Value
+Asset,halfmile
+Total traces,"1,099,559"
+Samples/trace,751
+Δt (ms),2.000
+Record length (ms),1502.0
+Labelled traces,"993,189 (90.3%)"
+FB range (ms),11.0 – 1482.0
+Mean FB (ms),353.1
+Unique shots,690
+Mean traces/shot,1593.6
+Median SNR (dB),21.3

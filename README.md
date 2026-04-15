@@ -1,6 +1,6 @@
-# First Break Picking Pipeline
+# First Break Picking Strategy
 
-An adaptive, multi-dataset seismic first-break picking pipeline for 3-D land datasets. The pipeline automatically tunes its picking parameters from the data, supports four production seismic assets, and generates a comprehensive set of QC figures and evaluation metrics.
+An adaptive, multi-dataset seismic first-break picking pipeline for 3-D land datasets. The pipeline automatically tunes its picking parameters from the data, supports two (for now) seismic assets, and generates a comprehensive set of QC figures and evaluation metrics.
 
 ---
 
@@ -55,7 +55,7 @@ Regime boundaries are **auto-tuned per dataset** by averaging offset percentiles
 │   ├── 02_feature_analysis_improved.ipynb
 │   └── 03_results_visualization_fixed.ipynb
 ├── outputs/                    # Generated figures, metrics, logs
-├── main.py                     # Pipeline entry point
+├── main.py                     # Entry point
 └── README.md
 ```
 
@@ -63,7 +63,7 @@ Regime boundaries are **auto-tuned per dataset** by averaging offset percentiles
 
 ## Datasets
 
-The pipeline is configured for four HDF5 assets. Place them in `data/raw/`:
+The pipeline is configured for four HDF5 assets. Place them in `data/raw/` (whichever ones needed, for 1+, cross-dataset summary will be generated automatically):
 
 | Key | Filename |
 |---|---|
@@ -88,13 +88,14 @@ cd first-break-picking
 # Install dependencies
 pip install numpy scipy h5py tqdm matplotlib seaborn pandas
 ```
+tqdm is used for progress bars, it will be okay to implement without it (code should be changed accordingly).
 
 ---
 
-## Quick Start
+## Quick Start Examples
 
 ```bash
-# Process all four assets (uses cache if available)
+# Process all available assets (uses cache if available)
 python main.py
 
 # Process a single asset
@@ -171,7 +172,7 @@ class PickerConfig:
 
 ### Near-offset: Adaptive STA/LTA
 
-The STA/LTA ratio is computed on the squared trace. The trigger threshold is set to `max(hard_floor, 90th-percentile of ratio in search window)`, ensuring only the top 10% of energy jumps can trigger. This avoids false triggers on pre-arrival noise that occurred when the threshold was at the 60th percentile.
+The STA/LTA ratio is computed on the squared trace. The trigger threshold is set to `max(hard_floor, 90th-percentile of ratio in search window)`, ensuring only the top 10% of energy jumps can trigger. This avoids false triggers on pre-arrival noise that occurred when the threshold was at the 60th percentile (it was a mistake in previous version).
 
 ### Mid-offset: AIC
 
@@ -234,6 +235,7 @@ outputs/
         ├── metrics_reference_shot.json
         └── metrics_full_dataset.json   # only with --full-eval
 ```
+Additional ones are used for convenience (e.g.: slides).
 
 ### Metrics JSON schema
 
